@@ -1,0 +1,28 @@
+# Clinical Imaging Workbench
+
+High-performance WebGL-based medical imaging viewer built with:
+
+- React + TypeScript
+- Three.js
+- Monorepo (pnpm workspace)
+- GPU-accelerated rendering
+
+## Current Features
+- WebGL canvas viewer (viewer-core)
+- Synthetic slice stack (100 slices)
+- Mouse wheel slice scrolling
+- Texture cache with eviction
+- Clean engine / UI separation
+
+## Architecture
+See docs/architecture.md
+
+## Run Locally
+
+```bash
+pnpm install
+pnpm -r build
+pnpm --filter web dev
+^X
+
+
