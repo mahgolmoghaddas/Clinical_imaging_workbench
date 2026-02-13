@@ -7,9 +7,12 @@ export type Viewer = {
   setSlice: (index: number) => void;
   getSliceCount: () => number;
   getSliceIndex: () => number;
+  setWindowLevel: (window: number, level: number) => void;
+  getWindowLevel: () => { window: number; level: number };
 };
 
 type CacheEntry = { texture: THREE.Texture; lastUsed: number };
+
 
 export function createViewer(canvas: HTMLCanvasElement): Viewer {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -24,7 +27,47 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
 
 
   const geometry = new THREE.PlaneGeometry(2, 2);
-  const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const uniforms = {
+    uTex: { value: null as THREE.Texture | null },
+    uWindow: { value: 0.5 }, // contrast-ish
+    uLevel: { value: 0.5 },  // brightness-ish
+  };
+  
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uTex;
+      uniform float uWindow;
+      uniform float uLevel;
+      varying vec2 vUv;
+  
+      // Map intensity using window/level similar to medical viewers.
+      // input assumed in [0..1].
+      float wl(float x, float w, float l) {
+        // clamp to avoid divide-by-zero
+        w = max(w, 0.0001);
+        float lo = l - w * 0.5;
+        float hi = l + w * 0.5;
+        return clamp((x - lo) / (hi - lo), 0.0, 1.0);
+      }
+  
+      void main() {
+        vec3 rgb = texture2D(uTex, vUv).rgb;
+        float x = rgb.r; // grayscale in R
+        float y = wl(x, uWindow, uLevel);
+        gl_FragColor = vec4(vec3(y), 1.0);
+      }
+    `,
+  });
+  
   const quad = new THREE.Mesh(geometry, material);
   scene.add(quad);
 
@@ -142,8 +185,8 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     sliceIndex = clamped;
 
     const tex = getTexture(clamped);
-    (material as THREE.MeshBasicMaterial).map = tex;
-    (material as THREE.MeshBasicMaterial).needsUpdate = true;
+    uniforms.uTex.value = tex;
+
 
     prefetchNeighbors(clamped);
   };
@@ -161,6 +204,16 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   const setSlice = (idx: number) => applySlice(idx);
   const getSliceCount = () => sliceCount;
   const getSliceIndex = () => sliceIndex;
+  const setWindowLevel = (window: number, level: number) => {
+    uniforms.uWindow.value = Math.max(0.001, Math.min(1, window));
+    uniforms.uLevel.value = Math.max(0, Math.min(1, level));
+  };
+  
+  const getWindowLevel = () => ({
+    window: uniforms.uWindow.value,
+    level: uniforms.uLevel.value,
+  });
+  
 
   resize();
   render();
@@ -174,5 +227,5 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     renderer.dispose();
   };
 
-  return { resize, dispose, loadSyntheticStack, setSlice, getSliceCount, getSliceIndex };
+  return { resize, dispose, loadSyntheticStack, setSlice, getSliceCount, getSliceIndex, setWindowLevel, getWindowLevel };
 }

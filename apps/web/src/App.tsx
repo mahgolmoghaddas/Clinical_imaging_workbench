@@ -7,6 +7,9 @@ export default function App() {
 
   const COUNT = 100;
   const [slice, setSlice] = useState(0);
+  const [windowV, setWindowV] = useState(0.5);
+const [levelV, setLevelV] = useState(0.5);
+
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -20,6 +23,8 @@ export default function App() {
     requestAnimationFrame(() => viewer.resize());
 
     viewer.loadSyntheticStack(COUNT);
+    viewer.setWindowLevel(windowV, levelV);
+
 
     return () => {
       window.removeEventListener("resize", onResize);
@@ -54,6 +59,39 @@ export default function App() {
         <span>Slice: {slice + 1} / {COUNT}</span>
         <span style={{ opacity: 0.7 }}>(scroll wheel over canvas)</span>
       </div>
+
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+  Window
+  <input
+    type="range"
+    min={0.01}
+    max={1}
+    step={0.01}
+    value={windowV}
+    onChange={(e) => {
+      const v = Number(e.target.value);
+      setWindowV(v);
+      viewerRef.current?.setWindowLevel(v, levelV);
+    }}
+  />
+</label>
+
+<label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+  Level
+  <input
+    type="range"
+    min={0}
+    max={1}
+    step={0.01}
+    value={levelV}
+    onChange={(e) => {
+      const v = Number(e.target.value);
+      setLevelV(v);
+      viewerRef.current?.setWindowLevel(windowV, v);
+    }}
+  />
+</label>
+
 
       <div style={{ padding: 12 }}>
         <canvas
